@@ -1,0 +1,2134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sora-2-All 视频生成工作台 (专业版)</title>
+    <!-- 引入 Font Awesome 图标库 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-darker: #0b0f19;
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --sidebar-l1-bg: #0f172a;
+            --sidebar-l2-bg: #111827;
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --accent: #6366f1;
+            --accent-hover: #4f46e5;
+            --border: #334155;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --l1-width: 64px;
+            --l2-width: 180px;
+
+            /* 标记颜色 */
+            --tag-red: #ef4444;
+            --tag-yellow: #f59e0b;
+            --tag-blue: #3b82f6;
+            
+            /* Gemini Pro 专属色 */
+            --gemini-gold: #fbbf24;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* --- 侧边栏 --- */
+        .sidebar-container {
+            display: flex;
+            flex-shrink: 0;
+            height: 100%;
+            border-right: 1px solid var(--border);
+            z-index: 10;
+        }
+
+        .sidebar-l1 {
+            width: var(--l1-width);
+            background-color: var(--sidebar-l1-bg);
+            border-right: 1px solid #1e293b;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 20px;
+            gap: 15px;
+        }
+
+        .l1-item {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+            position: relative;
+        }
+        .l1-item:hover { background-color: rgba(255,255,255,0.1); color: #fff; }
+        .l1-item.active { background-color: var(--accent); color: #fff; }
+        .l1-item.active::after {
+            content: ''; position: absolute; right: -13px; top: 50%; transform: translateY(-50%);
+            border-width: 6px; border-style: solid; border-color: transparent transparent transparent var(--accent); 
+        }
+
+        .sidebar-l2 {
+            width: var(--l2-width);
+            background-color: var(--sidebar-l2-bg);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .l2-header {
+            height: 60px; display: flex; align-items: center; padding: 0 20px;
+            font-size: 1rem; font-weight: bold; color: #fff; border-bottom: 1px solid var(--border);
+        }
+
+        .l2-menu { list-style: none; padding: 15px 10px; margin: 0; flex: 1; }
+        .l2-menu li {
+            padding: 10px 15px; font-size: 0.9rem; color: var(--text-primary);
+            cursor: pointer; border-radius: 6px; transition: all 0.2s;
+            margin-bottom: 4px; display: flex; align-items: center; gap: 10px;
+            position: relative;
+        }
+        .l2-menu li:hover { background-color: rgba(255, 255, 255, 0.05); color: #fff; }
+        .l2-menu li.active { background-color: rgba(99, 102, 241, 0.2); color: var(--accent); font-weight: 600; }
+
+        .sidebar-footer { padding: 15px; border-top: 1px solid var(--border); position: relative; display: flex; flex-direction: column; gap: 10px; }
+
+        /* Gemini 开关样式 */
+        .sidebar-footer-control {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: 0 5px;
+            box-sizing: border-box;
+        }
+        
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 32px;
+            height: 18px;
+        }
+        
+        .switch input { 
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #334155;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 2px;
+            bottom: 2px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+            background-color: var(--gemini-gold);
+        }
+        
+        input:checked + .slider:before {
+            transform: translateX(14px);
+        }
+        
+        .gemini-label {
+            font-size: 0.8rem;
+            color: #e2e8f0;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .gemini-label i { color: var(--gemini-gold); }
+
+        .quota-status { display: none; }
+
+        button.btn-loading, .edit-btn.btn-loading {
+            pointer-events: none;
+            opacity: 0.7;
+            cursor: wait;
+            position: relative;
+        }
+        button.btn-loading i, .edit-btn.btn-loading i {
+            animation: spin 1s infinite linear;
+        }
+
+        .badge {
+            position: absolute;
+            background-color: var(--error);
+            color: white;
+            font-size: 0.6rem;
+            font-weight: bold;
+            border-radius: 10px;
+            min-width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 4px;
+            box-sizing: border-box;
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: none;
+        }
+        .l1-item .badge { top: -5px; right: -5px; opacity: 1; display: none; }
+        .l2-menu li .badge { right: 10px; top: 50%; transform: translateY(-50%); opacity: 1; display: none; }
+
+        /* --- 主内容 --- */
+        .main-content {
+            flex: 1; display: flex; flex-direction: column; position: relative; background: var(--bg-dark);
+        }
+        .view-container { display: none; flex: 1; padding: 20px; gap: 20px; height: 100%; box-sizing: border-box; overflow: hidden; flex-direction: column;}
+        .view-container.active { display: flex; }
+        
+        #view-sora2, #view-sora-character {
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .control-panel {
+            width: 100%; max-width: 600px;
+            background: var(--card-bg); border-radius: 12px; padding: 30px;
+            border: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column;
+            gap: 20px; height: auto; max-height: 90vh; box-sizing: border-box;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            position: relative; 
+        }
+
+        /* --- 拼图页面特有样式 --- */
+        #view-collage {
+            flex-direction: row;
+            overflow: hidden;
+        }
+        #view-collage .control-panel {
+            flex: 0 0 320px; max-width: none; border-radius: 12px;
+            display: flex; flex-direction: column;
+        }
+        #view-collage .workspace-panel {
+            flex: 1; display: flex; flex-direction: column; gap: 15px;
+            overflow-y: auto; height: 100%; min-width: 0;
+        }
+        
+        /* 视频列表项 */
+        .video-list-item {
+            display: flex; align-items: center; gap: 10px;
+            background: rgba(0,0,0,0.2); padding: 8px; border-radius: 6px;
+            border: 1px solid var(--border); margin-bottom: 8px;
+        }
+        .video-thumb { width: 40px; height: 40px; background: #000; border-radius: 4px; object-fit: cover; }
+        .video-info { flex: 1; overflow: hidden; }
+        .video-name { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+        .video-meta { font-size: 0.7rem; color: var(--text-secondary); }
+        .video-actions { display: flex; gap: 4px; }
+        .btn-mini { padding: 4px 8px; font-size: 0.7rem; width: auto; height: auto; }
+        .btn-mini.active-a { background-color: var(--accent); }
+        .btn-mini.active-b { background-color: var(--success); }
+        
+        /* 播放器区域 */
+        .dual-player-container {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px;
+            flex-shrink: 0;
+        }
+        .player-card {
+            background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px;
+            padding: 10px; display: flex; flex-direction: column; gap: 8px;
+        }
+        .player-header { display: flex; justify-content: space-between; font-size: 0.9rem; font-weight: bold; color: #fff; }
+        .player-header.header-a { color: var(--accent); }
+        .player-header.header-b { color: var(--success); }
+        
+        .video-wrapper-local {
+            background: #000; width: 100%; aspect-ratio: 16/9; position: relative;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 4px; overflow: hidden;
+        }
+        .video-wrapper-local video { max-width: 100%; max-height: 100%; }
+        
+        .player-controls {
+            display: flex; flex-direction: column; gap: 6px;
+        }
+        .control-row { display: flex; gap: 8px; align-items: center; }
+        .seek-bar { flex: 1; cursor: pointer; accent-color: var(--accent); }
+        .time-display { font-family: monospace; font-size: 0.8rem; color: var(--text-secondary); min-width: 80px; text-align: right;}
+        
+        .frame-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+        .btn-control {
+            background: #334155; padding: 6px 10px; font-size: 0.8rem; flex: 1; margin: 0 2px;
+        }
+        .btn-control:hover { background: #475569; }
+        .btn-capture { background: var(--warning); color: #000; font-weight: bold; flex: 2;}
+        .btn-capture:hover { background: #fcd34d; }
+
+        /* 预览拼接区域 */
+        .stitch-preview-area {
+            background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px;
+            padding: 15px; flex: 1; display: flex; flex-direction: column; align-items: center;
+            min-height: 300px; position: relative; 
+        }
+        .stitch-preview-area.fullscreen {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: 9999; border-radius: 0; padding: 20px;
+        }
+
+        .exit-fullscreen-btn {
+            display: none;
+            position: absolute;
+            top: 20px; right: 20px;
+            background: rgba(239, 68, 68, 0.9);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            z-index: 10001;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            align-items: center;
+            gap: 6px;
+            border: 1px solid rgba(255,255,255,0.2);
+            font-size: 1rem;
+        }
+        .exit-fullscreen-btn:hover { background: #dc2626; transform: scale(1.05); }
+        .stitch-preview-area.fullscreen .exit-fullscreen-btn { display: flex; }
+
+        .stitch-preview-header {
+            width: 100%; display: flex; flex-direction: column; gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .preview-title-row {
+            display: flex; justify-content: space-between; align-items: center; width: 100%;
+            border-bottom: 1px solid var(--border); padding-bottom: 8px;
+        }
+        .preview-title-text { color: #fff; font-weight: bold; font-size: 1.1rem; }
+        #previewDims { font-size: 0.9rem; color: var(--text-secondary); margin-left: 10px; }
+
+        .main-tools-row {
+            display: flex; gap: 12px; align-items: center; width: 100%; flex-wrap: wrap;
+        }
+
+        .edit-btn {
+            background: #334155; color: #e2e8f0; border: 1px solid var(--border);
+            width: 42px; height: 42px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.2s; font-size: 1.2rem;
+        }
+        .edit-btn:hover { background: #475569; color: #fff; transform: translateY(-2px); }
+        .edit-btn.active { background: var(--accent); color: white; border-color: var(--accent); box-shadow: 0 0 10px rgba(99, 102, 241, 0.4); }
+        
+        .tool-settings-container {
+            width: 100%; display: flex; justify-content: center; margin-bottom: 8px;
+            min-height: 0;
+        }
+        .tool-settings-panel {
+            background: rgba(30, 41, 59, 0.9); border-radius: 6px; padding: 6px 12px;
+            display: none; flex-direction: row; align-items: center; gap: 15px;
+            border: 1px solid var(--border); box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        .tool-settings-panel.active { display: flex; animation: slideDown 0.2s; }
+        .setting-group { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--text-secondary); }
+        .setting-group input[type="color"] { width: 24px; height: 24px; padding: 0; border: none; background: none; cursor: pointer; }
+        .setting-group input[type="range"] { width: 80px; accent-color: var(--accent); }
+
+        #brushCursor {
+            position: fixed; 
+            border: 2px solid rgba(255, 255, 255, 0.9);
+            border-radius: 50%;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 4px rgba(0,0,0,0.8);
+            display: none;
+            z-index: 2147483647; 
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .quick-templates-bar {
+            display: flex; gap: 8px; overflow-x: auto; align-items: center; flex: 1;
+        }
+        .template-chip {
+            background: #334155; padding: 6px 12px; border-radius: 15px; font-size: 0.85rem;
+            cursor: pointer; white-space: nowrap; border: 1px solid transparent; color: var(--text-primary);
+            transition: all 0.2s;
+        }
+        .template-chip:hover { background: #475569; border-color: var(--accent); color: #fff; }
+        .add-template-btn {
+            background: transparent; border: 1px dashed var(--text-secondary); color: var(--text-secondary);
+            padding: 4px 10px; border-radius: 15px; font-size: 0.8rem; cursor: pointer;
+        }
+        .add-template-btn:hover { border-color: var(--accent); color: var(--accent); }
+        
+        .stitch-canvas-wrapper {
+            flex: 1; display: flex; align-items: center; justify-content: center;
+            width: 100%; overflow: auto; background: repeating-conic-gradient(#1e293b 0% 25%, #0f172a 0% 50%) 50% / 20px 20px;
+            border: 1px solid #334155; margin-top: 0; position: relative; cursor: default;
+        }
+        .stitch-canvas-wrapper.brush-active { cursor: none !important; }
+        
+        #stitchCanvas { max-width: 100%; max-height: 100%; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        
+        .history-toolbar {
+            display: flex; justify-content: space-between; align-items: center;
+            padding-bottom: 15px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+        }
+        .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 12px; }
+        .toolbar-btn {
+            background: #1e293b; border: 1px solid var(--border); color: var(--text-secondary);
+            padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+            display: flex; align-items: center; gap: 6px; transition: all 0.2s;
+        }
+        .toolbar-btn:hover { background: #334155; color: white; }
+        .toolbar-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+        
+        .filter-color-dot {
+            width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+            border: 2px solid transparent; transition: transform 0.2s;
+        }
+        .filter-color-dot:hover { transform: scale(1.15); }
+        .filter-color-dot.active { border-color: white; box-shadow: 0 0 0 2px var(--bg-dark); transform: scale(1.1); }
+
+        #history-list { display: grid; gap: 20px; overflow-y: auto; height: 100%; align-content: start; padding-right: 5px; }
+        #history-list.grid-large { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+        #history-list.grid-small { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+
+        .history-card {
+            background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px;
+            padding: 12px; display: flex; flex-direction: column; gap: 8px; position: relative; transition: border-color 0.2s;
+        }
+        .history-card.tag-red { border-left: 3px solid var(--tag-red); }
+        .history-card.tag-yellow { border-left: 3px solid var(--tag-yellow); }
+        .history-card.tag-blue { border-left: 3px solid var(--tag-blue); }
+        .history-card.selected { border-color: var(--accent); background: rgba(99, 102, 241, 0.05); }
+
+        .card-checkbox { width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent); }
+
+        .history-preview {
+            background: #000; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+            overflow: hidden; position: relative; width: 100%; group;
+        }
+        .history-card.is-landscape .history-preview { aspect-ratio: 16/9; }
+        .history-card.is-portrait .history-preview { aspect-ratio: 9/16; }
+        .history-preview video { width: 100%; height: 100%; object-fit: cover; }
+        .history-preview img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .video-overlay-actions {
+            position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.4); opacity: 0;
+            display: flex; align-items: center; justify-content: center; gap: 15px; transition: opacity 0.2s;
+        }
+        .history-preview:hover .video-overlay-actions { opacity: 1; }
+        
+        .action-circle-btn {
+            width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.2); backdrop-filter: blur(4px);
+            color: white; border: 1px solid rgba(255,255,255,0.3); display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .action-circle-btn:hover { background: var(--accent); transform: scale(1.1); }
+
+        .video-error-placeholder {
+            display: none; flex-direction: column; align-items: center; justify-content: center; color: var(--error); text-align: center; width: 100%; height: 100%;
+        }
+
+        .card-meta-info {
+            display: flex; gap: 10px; font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 6px;
+        }
+        .meta-item { display: flex; align-items: center; gap: 4px; }
+        .meta-item i { font-size: 0.8rem; opacity: 0.7; }
+        
+        .card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 5px; }
+        .tag-dots { display: flex; gap: 6px; }
+        .tag-dot { width: 10px; height: 10px; border-radius: 50%; cursor: pointer; opacity: 0.3; transition: opacity 0.2s; }
+        .tag-dot:hover { opacity: 0.8; }
+        .tag-dot.active { opacity: 1; border: 1px solid #fff; }
+
+        .history-prompt {
+            font-size: 0.85rem; color: var(--text-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; margin-top: 6px;
+        }
+
+        .ref-images-list {
+            display: flex; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.05); flex-wrap: wrap;
+        }
+        .ref-thumb-mini {
+            width: 32px; height: 32px; border-radius: 4px; object-fit: cover; cursor: pointer; border: 1px solid var(--border); transition: transform 0.1s;
+        }
+        .ref-thumb-mini:hover { transform: scale(1.1); border-color: var(--accent); }
+
+        .history-loader {
+            width: 24px; height: 24px; border: 3px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 1s infinite;
+        }
+
+        /* --- 公池视图 --- */
+        #view-public-pool { flex-direction: column; }
+        .pool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; padding: 10px; overflow-y: auto; }
+        .pool-item {
+            background: var(--card-bg); border-radius: 8px; overflow: hidden; border: 1px solid var(--border); position: relative;
+            cursor: pointer; transition: transform 0.2s;
+        }
+        .pool-item:hover { transform: translateY(-2px); border-color: var(--accent); }
+        .pool-thumb { width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #000; }
+        .pool-info { padding: 8px; font-size: 0.75rem; color: var(--text-secondary); display: flex; justify-content: space-between; }
+        .pool-type-badge { background: #334155; padding: 2px 6px; border-radius: 4px; color: #fff; font-size: 0.7rem; }
+
+        /* 公池选择模态框 */
+        #poolSelectModal .modal-content { width: 800px; max-width: 95vw; height: 80vh; display: flex; flex-direction: column; }
+        #poolSelectGrid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 10px; }
+        .pool-select-item { border: 2px solid transparent; border-radius: 6px; overflow: hidden; cursor: pointer; position: relative; }
+        .pool-select-item.selected { border-color: var(--success); }
+        .pool-select-item.selected::after {
+            content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900;
+            position: absolute; top: 5px; right: 5px; background: var(--success); color: white;
+            border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 12px;
+        }
+
+        /* --- 灯箱 (Lightbox) --- */
+        .lightbox-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 2000;
+            display: none; align-items: center; justify-content: center; flex-direction: column;
+        }
+        .lightbox-overlay.active { display: flex; animation: fadeIn 0.2s; }
+        .lightbox-content { max-width: 90%; max-height: 85vh; border-radius: 8px; box-shadow: 0 0 30px rgba(0,0,0,0.5); outline: none; }
+        
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideDown { from { transform: translateY(-10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* --- 表单 --- */
+        h2 { margin: 0 0 15px 0; font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; color: #fff; text-align: center; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; position: relative; margin-bottom: 15px; }
+        .row-group { display: flex; gap: 15px; }
+        .row-group .form-group { flex: 1; margin-bottom: 0; }
+        label { font-size: 0.9rem; color: var(--text-secondary); font-weight: 500; }
+        
+        input, select, textarea {
+            background: #0f172a; border: 1px solid var(--border); color: white;
+            padding: 12px; border-radius: 8px; font-family: inherit; font-size: 0.95rem;
+            width: 100%; box-sizing: border-box;
+        }
+        input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+        .prompt-wrapper { position: relative; width: 100%; }
+        .prompt-wrapper textarea { padding-bottom: 40px; resize: none; }
+        .prompt-tools {
+            position: absolute; bottom: 10px; left: 10px; right: 10px;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .tool-btn-upload {
+            background: rgba(255,255,255,0.1); color: var(--text-secondary); border: 1px solid var(--border);
+            border-radius: 4px; padding: 4px 8px; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s;
+        }
+        .tool-btn-upload:hover { background: rgba(255,255,255,0.2); color: #fff; }
+        
+        .mini-preview {
+            display: none; align-items: center; gap: 6px; background: #0f172a; border: 1px solid var(--border); padding: 2px 6px 2px 2px; border-radius: 4px;
+        }
+        .mini-preview img { width: 24px; height: 24px; border-radius: 3px; object-fit: cover; cursor: zoom-in; }
+        .mini-preview-close { cursor: pointer; color: var(--text-secondary); font-size: 12px; margin-left: 4px;}
+        .mini-preview-close:hover { color: var(--error); }
+        #imageInput, #imageInputChar { display: none; }
+        
+        .file-selector-group { display: flex; gap: 8px; }
+        .file-selector-group input[type="text"] { flex: 1; cursor: default; }
+        .file-btn {
+            background: #334155; color: white; border: 1px solid var(--border); padding: 0 15px; border-radius: 8px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .file-btn:hover { background: #475569; }
+
+        button {
+            background: var(--accent); color: white; border: none; padding: 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 1rem;
+            transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+        }
+        button:hover { background: var(--accent-hover); transform: translateY(-1px); }
+        button:active { transform: scale(0.95); }
+        
+        .fly-particle {
+            position: fixed; width: 20px; height: 20px; background: var(--accent); border-radius: 50%; z-index: 9999; pointer-events: none;
+            box-shadow: 0 0 10px var(--accent); animation: flyToHistory 0.8s ease-in-out forwards;
+        }
+        @keyframes flyToHistory {
+            0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.5); } 100% { transform: scale(0.2); opacity: 0; }
+        }
+
+        .modal-backdrop {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 100;
+            display: none; align-items: center; justify-content: center;
+        }
+        .modal-backdrop.active { display: flex; }
+        .modal-content { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; width: 400px; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+        .modal-close { width: auto; background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 1.5rem; padding: 0; }
+        .empty-state {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-secondary); font-size: 1.2rem;
+            grid-column: 1 / -1; min-height: 200px;
+        }
+        .empty-state i { font-size: 3rem; margin-bottom: 20px; opacity: 0.5; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        
+        .toast {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(16, 185, 129, 0.9); color: white; padding: 10px 20px;
+            border-radius: 30px; font-size: 0.9rem; z-index: 3000; display: none; animation: slideDown 0.3s;
+        }
+        @keyframes slideDown { from { top: -50px; } to { top: 20px; } }
+
+        /* Lock Button Style */
+        .btn-lock {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            width: 44px; /* match select height roughly */
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .btn-lock:hover { color: #fff; border-color: #fff; }
+        .btn-lock.locked { color: var(--accent); border-color: var(--accent); background: rgba(99, 102, 241, 0.1); }
+
+    </style>
+</head>
+<body>
+
+    <!-- 灯箱 -->
+    <div id="lightbox" class="lightbox-overlay" onclick="closeLightbox()">
+        <div id="lightbox-container" onclick="event.stopPropagation()"></div>
+    </div>
+    
+    <!-- 吐司 -->
+    <div id="toast" class="toast">✅ 历史记录已从本地加载</div>
+    
+    <!-- 画笔光标 (全局独立) -->
+    <div id="brushCursor" class="brush-cursor"></div>
+
+    <!-- 侧边栏 -->
+    <div class="sidebar-container">
+        <div class="sidebar-l1">
+            
+            <!-- 剧本 L1 (ID: l1-script) -->
+            <div class="l1-item" id="l1-script" onclick="selectL1('script')" title="剧本">
+                <i class="fa-solid fa-scroll fa-lg"></i>
+            </div>
+            
+            <div class="l1-item" id="l1-characters" onclick="selectL1('characters')" title="角色">
+                <i class="fa-solid fa-user-group fa-lg"></i>
+            </div>
+            
+            <div class="l1-item" id="l1-video" onclick="selectL1('video')" title="视频">
+                <i class="fa-solid fa-video fa-lg"></i>
+                <div class="badge" id="badge-l1" style="display: none;">0</div>
+            </div>
+
+            <div class="l1-item active" id="l1-image-edit" onclick="selectL1('image-edit')" title="改图">
+                <i class="fa-solid fa-photo-film fa-lg"></i>
+            </div>
+            
+            <div class="l1-item" id="l1-public-pool" onclick="selectL1('public-pool')" title="公池">
+                <i class="fa-solid fa-globe fa-lg"></i>
+            </div>
+
+            <div class="l1-item" onclick="openSettings()" title="设置" style="margin-top: auto; margin-bottom: 20px;">
+                <i class="fa-solid fa-gear fa-lg"></i>
+            </div>
+        </div>
+
+        <div class="sidebar-l2">
+            <div class="l2-header" id="l2-title">图像处理</div>
+            
+            <!-- 剧本 L2 菜单 -->
+            <ul class="l2-menu" id="menu-script" style="display: none;">
+                <li onclick="switchView('script-text')" id="nav-script-text">
+                    <i class="fa-solid fa-file-lines"></i> 文本素材 (无AI)
+                </li>
+                <li onclick="switchView('script-split')" id="nav-script-split">
+                    <i class="fa-solid fa-scissors"></i> AI 拆集
+                </li>
+                <li onclick="switchView('script-results')" id="nav-script-results">
+                    <i class="fa-solid fa-list-check"></i> 分集结果 (无AI)
+                </li>
+                <li onclick="switchView('script-refine')" id="nav-script-refine">
+                    <i class="fa-solid fa-wand-magic"></i> 单集微调
+                </li>
+                <li onclick="switchView('script-models')" id="nav-script-models" style="margin-top:10px; border-top:1px solid #334155; padding-top:10px;">
+                    <i class="fa-solid fa-server"></i> 模型管理
+                </li>
+            </ul>
+
+            <ul class="l2-menu" id="menu-video" style="display: none;">
+                <li onclick="switchView('history')" id="nav-history">
+                    <i class="fa-solid fa-clock-rotate-left"></i> 历史记录
+                    <div class="badge" id="badge-l2" style="display: none;">0</div>
+                </li>
+                <li onclick="switchView('sora2')" id="nav-sora2" class="">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Sora 2
+                </li>
+            </ul>
+
+            <ul class="l2-menu" id="menu-characters" style="display: none;">
+                <li onclick="switchView('history')" id="nav-history-char">
+                    <i class="fa-solid fa-clock-rotate-left"></i> 历史记录
+                    <div class="badge" id="badge-l2-char" style="display: none;">0</div>
+                </li>
+                <li onclick="switchView('sora-character')" id="nav-sora-character">
+                    <i class="fa-solid fa-user-astronaut"></i> Sora 角色
+                </li>
+            </ul>
+
+            <ul class="l2-menu" id="menu-image-edit" style="display: block;">
+                <!-- 新增：改图下的历史记录，置顶 -->
+                <li onclick="switchView('history')" id="nav-history-image">
+                    <i class="fa-solid fa-clock-rotate-left"></i> 历史记录
+                    <div class="badge" id="badge-l2-image" style="display: none;">0</div>
+                </li>
+                <li onclick="switchView('collage')" id="nav-collage" class="active">
+                    <i class="fa-solid fa-table-columns"></i> 拼图
+                </li>
+            </ul>
+            
+            <ul class="l2-menu" id="menu-public-pool" style="display: none;">
+                <li onclick="switchView('public-pool')" id="nav-public-pool" class="">
+                    <i class="fa-solid fa-images"></i> 公池资源
+                </li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <!-- 新增：Gemini 开关 (默认显示) -->
+                <div id="gemini-switch-container" class="sidebar-footer-control">
+                    <div class="gemini-label"><i class="fa-solid fa-gem"></i> Gemini</div>
+                    <label class="switch">
+                        <input type="checkbox" id="geminiToggle" onchange="toggleGeminiMode(this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="main-content">
+        
+        <!-- ======================= 剧本模块视图 (Script Views) ======================= -->
+
+        <!-- 1. 文本素材 (无 AI) -->
+        <div id="view-script-text" class="view-container">
+            <div class="control-panel" style="max-width: 800px;">
+                <h2><i class="fa-solid fa-file-lines"></i> 原始素材池</h2>
+                <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:15px;">纯人工编辑区，不涉及任何 AI 操作。</p>
+                
+                <div class="form-group">
+                    <div class="prompt-wrapper">
+                        <textarea id="scriptInput" rows="20" placeholder="在此输入或粘贴完整的故事文本..." oninput="updateScriptStats()" style="font-family: 'Courier New', monospace;"></textarea>
+                    </div>
+                    <div class="script-stats">
+                        <span><i class="fa-solid fa-align-left"></i> 字数: <span id="wordCount">0</span></span>
+                        <span><i class="fa-regular fa-clock"></i> 预估朗读时长: <span id="estTotalDuration">0s</span></span>
+                        <span style="margin-left:auto; color:var(--success); display:none;" id="saveStatus">已保存</span>
+                    </div>
+                </div>
+                <div class="row-group">
+                    <button onclick="document.getElementById('scriptFileImport').click()" style="background:#334155; flex:1;"><i class="fa-solid fa-file-import"></i> 导入 TXT</button>
+                    <input type="file" id="scriptFileImport" accept=".txt" style="display:none;" onchange="importScriptFile(this)">
+                    <button onclick="saveScriptText()" style="flex:2;"><i class="fa-solid fa-floppy-disk"></i> 保存文本</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. AI 拆集 (AI 位 #1) -->
+        <div id="view-script-split" class="view-container">
+            <div class="control-panel">
+                <h2><i class="fa-solid fa-scissors"></i> AI 智能拆集</h2>
+                
+                <!-- AI 模型模块 -->
+                <div class="model-card" id="splitModelCard">
+                    <div class="model-card-header">
+                        <span><i class="fa-solid fa-brain"></i> 拆集模型选择</span>
+                        <span class="cost-badge" id="splitCostBadge">Moderate Cost</span>
+                    </div>
+                    <select id="splitModelSelect">
+                        <option value="deepseek-v3">DeepSeek V3 (推荐 - 长文本)</option>
+                        <option value="gpt-4o">GPT-4o (逻辑强)</option>
+                        <option value="claude-3-5">Claude 3.5 Sonnet (文风好)</option>
+                    </select>
+                    <div style="font-size:0.8rem; color:var(--text-secondary);">
+                        <i class="fa-solid fa-circle-info"></i> 支持 100k+ 上下文，适合处理长剧本。
+                    </div>
+                </div>
+
+                <!-- 拆集参数 -->
+                <div class="form-group">
+                    <label>拆分方式</label>
+                    <div class="row-group">
+                        <select id="splitMethod">
+                            <option value="count">按目标集数</option>
+                            <option value="duration">按单集时长</option>
+                        </select>
+                        <input type="number" id="splitValue" value="10" placeholder="数量/秒数">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>时长/字数浮动范围</label>
+                    <select id="splitFloat">
+                        <option value="10">±10% (严格)</option>
+                        <option value="20" selected>±20% (标准)</option>
+                        <option value="30">±30% (宽松)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>拆集偏好</label>
+                    <div style="display:flex; gap:10px;">
+                        <button class="btn-mini active-a" onclick="selectStrategy(this)" style="flex:1" data-val="剧情完整">剧情完整</button>
+                        <button class="btn-mini" onclick="selectStrategy(this)" style="flex:1" data-val="节奏均衡">节奏均衡</button>
+                        <button class="btn-mini" onclick="selectStrategy(this)" style="flex:1" data-val="钩子结尾">钩子结尾</button>
+                    </div>
+                </div>
+
+                <div style="margin-top:20px;">
+                    <button onclick="startAiSplit(this)"><i class="fa-solid fa-wand-magic-sparkles"></i> AI 生成分集方案</button>
+                    <p style="text-align:center;color:var(--text-secondary);font-size:0.8rem;margin-top:10px;">仅生成结构，不展示具体内容。完成后请前往“分集结果”。</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. 分集结果 (无 AI) -->
+        <div id="view-script-results" class="view-container">
+            <h2 style="margin:0;padding-bottom:10px;border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+                <span><i class="fa-solid fa-list-check"></i> 分集结果 (人工修订)</span>
+                <button class="btn-mini" onclick="addNewEpisode()" style="width:auto; padding:6px 12px; background:var(--success);"><i class="fa-solid fa-plus"></i> 新增一集</button>
+            </h2>
+            <div id="resultsList" class="episode-list">
+                <div class="empty-state">
+                    <i class="fa-solid fa-clipboard-list"></i>
+                    <p>暂无拆分结果，请先在“AI 拆集”中生成</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. 单集微调 (AI 位 #2) -->
+        <div id="view-script-refine" class="view-container" style="flex-direction:row;">
+            <!-- 左侧：选择列表 -->
+            <div class="control-panel" style="width:300px; flex:none; padding:15px;">
+                <h3 style="font-size:1rem; margin-top:0;">选择集数</h3>
+                <div id="refineList" class="episode-list" style="max-height: calc(100vh - 150px);">
+                    <!-- 动态列表 -->
+                    <div style="color:#666; font-size:0.9rem; text-align:center;">无数据</div>
+                </div>
+            </div>
+
+            <!-- 右侧：微调操作 -->
+            <div class="control-panel" style="flex:1; max-width:none;">
+                <div id="refineWorkspace" style="display:none; height:100%; flex-direction:column;">
+                    <h2 id="refineTitle">微调操作区</h2>
+                    
+                    <!-- AI 模型模块 (局部) -->
+                    <div class="model-card" id="refineModelCard">
+                        <div class="model-card-header">
+                            <span><i class="fa-solid fa-microchip"></i> 微调/重写模型</span>
+                            <span class="cost-badge" style="color:var(--accent); border-color:var(--accent);">High Precision</span>
+                        </div>
+                        <select id="refineModelSelect">
+                            <option value="gpt-4o">GPT-4o (推荐 - 强指令遵循)</option>
+                            <option value="deepseek-coder">DeepSeek Coder (结构严谨)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" style="flex:1; display:flex; flex-direction:column;">
+                        <label>当前集内容预览</label>
+                        <textarea id="refineContentPreview" style="flex:1; resize:none;" readonly></textarea>
+                    </div>
+
+                    <div class="row-group">
+                        <div class="form-group">
+                            <label>起点微调</label>
+                            <div style="display:flex; gap:5px;">
+                                <button class="btn-mini" onclick="alert('模拟: 起点前移')">前移</button>
+                                <button class="btn-mini" onclick="alert('模拟: 起点后移')">后移</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>终点微调</label>
+                            <div style="display:flex; gap:5px;">
+                                <button class="btn-mini" onclick="alert('模拟: 终点前移')">前移</button>
+                                <button class="btn-mini" onclick="alert('模拟: 终点后移')">后移</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="regenerateSingleEpisode(this)" style="margin-top:15px; background:var(--warning); color:#000;">
+                        <i class="fa-solid fa-rotate"></i> 仅重生成本集
+                    </button>
+                </div>
+                <div id="refineEmpty" class="empty-state">
+                    <i class="fa-solid fa-hand-pointer"></i>
+                    <p>请从左侧选择一集进行微调</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. 模型管理 (可选) -->
+        <div id="view-script-models" class="view-container">
+            <div class="control-panel">
+                <h2><i class="fa-solid fa-server"></i> 模型管理</h2>
+                <table class="model-manage-table">
+                    <thead><tr><th>模型名称</th><th>用途</th><th>状态</th><th>默认</th></tr></thead>
+                    <tbody>
+                        <tr><td>DeepSeek V3</td><td>拆集/长文本</td><td style="color:var(--success)">可用</td><td><input type="radio" name="def_split" checked></td></tr>
+                        <tr><td>GPT-4o</td><td>通用/微调</td><td style="color:var(--success)">可用</td><td><input type="radio" name="def_refine" checked></td></tr>
+                        <tr><td>Claude 3.5</td><td>文学创作</td><td style="color:var(--warning)">延迟高</td><td><input type="radio" name="def_split"></td></tr>
+                    </tbody>
+                </table>
+                <div style="margin-top:20px; font-size:0.8rem; color:var(--text-secondary);">
+                    * 此处仅为配置展示，实际调用需在设置中填写 API Key。
+                </div>
+            </div>
+        </div>
+
+        <!-- ======================= 其他原有模块 (Other Modules) ======================= -->
+
+        <div id="view-characters" class="view-container"><div class="empty-state"><i class="fa-solid fa-users-viewfinder"></i><p>角色管理功能开发中...</p></div></div>
+
+        <!-- 历史记录视图 -->
+        <div id="view-history" class="view-container">
+            <div class="history-toolbar">
+                <div class="toolbar-left">
+                    <button class="toolbar-btn" onclick="toggleSelectAll()">全选</button>
+                    <button class="toolbar-btn" onclick="deleteSelected()">删除</button>
+                    <button class="toolbar-btn" onclick="downloadSelected()">下载</button>
+                    <div style="width: 1px; height: 20px; background: var(--border); margin: 0 5px;"></div>
+                    <div class="filter-color-dot" style="background:var(--tag-red)" onclick="setFilter('red')"></div>
+                    <div class="filter-color-dot" style="background:var(--tag-yellow)" onclick="setFilter('yellow')"></div>
+                    <div class="filter-color-dot" style="background:var(--tag-blue)" onclick="setFilter('blue')"></div>
+                    <div class="filter-color-dot" style="background:#555" onclick="setFilter('all')"></div>
+                </div>
+                <div class="toolbar-right">
+                    <button class="toolbar-btn active" id="btn-grid-large" onclick="setGridLayout('large')">大图</button>
+                    <button class="toolbar-btn" id="btn-grid-small" onclick="setGridLayout('small')">小图</button>
+                </div>
+            </div>
+            <div id="history-list" class="grid-large"><div class="empty-state"><i class="fa-solid fa-layer-group"></i><p>暂无历史记录</p></div></div>
+        </div>
+
+        <!-- Sora 2 -->
+        <div id="view-sora2" class="view-container">
+            <div class="control-panel">
+                <div class="form-group">
+                    <label>提示词 (Prompt) <span style="color:var(--error)">*</span></label>
+                    <div class="prompt-wrapper">
+                        <textarea id="prompt" rows="6" placeholder="描述你想要生成的视频画面..."></textarea>
+                        <div class="prompt-tools">
+                            <div class="tool-btn-upload" onclick="openPoolModal('imageInput', 'imageBase64', 'imagePreview', 'miniPreview')">
+                                <i class="fa-solid fa-earth-americas"></i> 引用公池
+                            </div>
+                            <div class="tool-btn-upload" onclick="document.getElementById('imageInput').click()">
+                                <i class="fa-regular fa-image"></i> 图片
+                            </div>
+                            <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(this, 'imageBase64', 'imagePreview', 'miniPreview')">
+                            <div class="mini-preview" id="miniPreview">
+                                <img id="imagePreview" onclick="showLightboxImg(this.src)">
+                                <i class="fa-solid fa-xmark mini-preview-close" onclick="removeImage('imageInput', 'imageBase64', 'miniPreview')"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <input type="hidden" id="imageBase64">
+                </div>
+                <div class="row-group">
+                    <div class="form-group"><label>模型</label><input type="text" id="modelName" value="sora-2-all" readonly="" style="color:var(--text-secondary);cursor:not-allowed;background:#162032;"></div>
+                    <!-- 增加了锁定按钮 -->
+                    <div class="form-group" style="position:relative;">
+                        <label>时长</label>
+                        <div style="display:flex; gap:5px;">
+                            <select id="duration" style="flex:1;"><option value="10">10 秒</option><option value="15" selected="">15 秒</option></select>
+                            <button class="btn-lock" onclick="toggleInputLock('duration', this)"><i class="fa-solid fa-unlock"></i></button>
+                        </div>
+                    </div>
+                </div>
+                <div class="row-group">
+                    <!-- 增加了锁定按钮 -->
+                    <div class="form-group" style="position:relative;">
+                        <label>画幅</label>
+                        <div style="display:flex; gap:5px;">
+                            <select id="orientation" style="flex:1;"><option value="landscape">Landscape (横屏 16:9)</option><option value="portrait">Portrait (竖屏 9:16)</option></select>
+                            <button class="btn-lock" onclick="toggleInputLock('orientation', this)"><i class="fa-solid fa-unlock"></i></button>
+                        </div>
+                    </div>
+                    <div class="form-group"><label>尺寸</label><select id="size"><option value="small">Small (720p)</option><option value="medium">Medium (1080p)</option></select></div>
+                </div>
+                <div style="margin-top:20px;"><button id="generateBtn" onclick="startGeneration('video')"><span>🚀 提交生成</span></button><p style="text-align:center;color:var(--text-secondary);font-size:0.8rem;margin-top:10px;">任务提交后将自动跳转至历史记录查看进度</p></div>
+            </div>
+        </div>
+
+        <!-- Sora 角色 -->
+        <div id="view-sora-character" class="view-container">
+            <div class="control-panel">
+                <div class="form-group">
+                    <label>提示词 (Prompt) <span style="color:var(--error)">*</span></label>
+                    <div class="prompt-wrapper">
+                        <textarea id="promptChar" rows="6" placeholder="描述角色动作..."></textarea>
+                        <div class="prompt-tools">
+                            <div class="tool-btn-upload" onclick="openPoolModal('imageInputChar', 'imageBase64Char', 'imagePreviewChar', 'miniPreviewChar')">
+                                <i class="fa-solid fa-earth-americas"></i> 引用公池
+                            </div>
+                            <div class="tool-btn-upload" onclick="document.getElementById('imageInputChar').click()">
+                                <i class="fa-regular fa-image"></i> 图片
+                            </div>
+                            <input type="file" id="imageInputChar" accept="image/*" onchange="handleImageUpload(this, 'imageBase64Char', 'imagePreviewChar', 'miniPreviewChar')">
+                            <div class="mini-preview" id="miniPreviewChar">
+                                <img id="imagePreviewChar" onclick="showLightboxImg(this.src)">
+                                <i class="fa-solid fa-xmark mini-preview-close" onclick="removeImage('imageInputChar', 'imageBase64Char', 'miniPreviewChar')"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <input type="hidden" id="imageBase64Char">
+                </div>
+                <div class="form-group"><label>角色参考视频链接</label><input type="text" id="characterUrl" placeholder="https://..."></div>
+                <div class="form-group"><label>时间范围</label><input type="text" id="characterTimestamps" placeholder="例如: 0,3"></div>
+                <div class="row-group">
+                    <div class="form-group"><label>模型</label><input type="text" id="modelNameChar" value="sora-2-all" readonly="" style="color:var(--text-secondary);cursor:not-allowed;background:#162032;"></div>
+                    <div class="form-group"><label>时长</label><select id="durationChar"><option value="10">10 秒</option><option value="15">15 秒</option></select></div>
+                </div>
+                <div class="row-group">
+                    <div class="form-group"><label>画幅</label><select id="orientationChar"><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></div>
+                    <div class="form-group"><label>尺寸</label><select id="sizeChar"><option value="small">Small</option><option value="large">Large</option></select></div>
+                </div>
+                <div style="margin-top:20px;"><button id="generateBtnChar" onclick="startCharacterGeneration()"><span>🚀 生成角色视频</span></button><p style="text-align:center;color:var(--text-secondary);font-size:0.8rem;margin-top:10px;">任务提交后将自动跳转至历史记录查看进度</p></div>
+            </div>
+        </div>
+
+        <!-- 拼图工具 -->
+        <div id="view-collage" class="view-container active">
+            <div class="control-panel">
+                <h2>🧩 拼图工具</h2>
+                <div class="form-group">
+                     <label>1. 视频来源</label>
+                     <div style="display:flex; gap:10px; margin-bottom:5px;">
+                         <input type="file" id="localVideoUpload" accept="video/*" multiple="" onchange="handleLocalVideoUpload(this)" style="display:none">
+                         <button class="btn-mini" onclick="document.getElementById('localVideoUpload').click()" style="flex:1;"><i class="fa-solid fa-upload"></i> 上传本地</button>
+                         <button class="btn-mini" onclick="openPoolModal(null, null, null, null, 'video_collage')" style="flex:1;background:var(--warning);color:#000;"><i class="fa-solid fa-earth-americas"></i> 引用公池</button>
+                     </div>
+                </div>
+                <div class="form-group"><label>本地视频库</label><div id="videoLibraryList" style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:5px;"><div style="padding:10px;color:var(--text-secondary);font-size:0.8rem;text-align:center;">暂无视频</div></div></div>
+                <div class="form-group"><label>拼接设置</label><div class="row-group"><select id="stitchDirection" onchange="renderStitch()"><option value="horizontal">左右拼接</option><option value="vertical">上下拼接</option></select><select id="stitchFormat"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option></select></div></div>
+                <div style="margin-top:auto; display:flex; gap:10px; flex-direction:column;">
+                    <button onclick="exportStitchImage()"><i class="fa-solid fa-download"></i> 导出拼接图片</button>
+                    <button onclick="addStitchToPool()" style="background:#0891b2"><i class="fa-solid fa-earth-americas"></i> 加入公池</button>
+                </div>
+            </div>
+            <div class="workspace-panel">
+                <div class="dual-player-container">
+                    <div class="player-card">
+                        <div class="player-header header-a"><span>A</span><span id="timeDisplayA">00:00.000</span></div>
+                        <div class="video-wrapper-local"><video id="videoPlayerA" playsinline=""></video></div>
+                        <div class="player-controls">
+                            <div class="control-row"><button class="btn-mini" onclick="togglePlay('A')"><i class="fa-solid fa-play"></i></button><input type="range" class="seek-bar" id="seekBarA" value="0" step="0.01" oninput="seekVideo('A', this.value)"><select class="btn-mini" style="width:60px" onchange="setSpeed('A', this.value)"><option value="1">1x</option><option value="0.5">0.5x</option></select></div>
+                            <div class="frame-controls"><button class="btn-control" onclick="stepFrame('A', -1)">-1帧</button><button class="btn-control btn-capture" onclick="captureFrame('A')"><i class="fa-solid fa-camera"></i> 截A</button><button class="btn-control" onclick="stepFrame('A', 1)">+1帧</button></div>
+                        </div>
+                    </div>
+                    <div class="player-card">
+                        <div class="player-header header-b"><span>B</span><span id="timeDisplayB">00:00.000</span></div>
+                        <div class="video-wrapper-local"><video id="videoPlayerB" playsinline=""></video></div>
+                        <div class="player-controls">
+                            <div class="control-row"><button class="btn-mini" onclick="togglePlay('B')"><i class="fa-solid fa-play"></i></button><input type="range" class="seek-bar" id="seekBarB" value="0" step="0.01" oninput="seekVideo('B', this.value)"><select class="btn-mini" style="width:60px" onchange="setSpeed('B', this.value)"><option value="1">1x</option><option value="0.5">0.5x</option></select></div>
+                            <div class="frame-controls"><button class="btn-control" onclick="stepFrame('B', -1)">-1帧</button><button class="btn-control btn-capture" onclick="captureFrame('B')"><i class="fa-solid fa-camera"></i> 截B</button><button class="btn-control" onclick="stepFrame('B', 1)">+1帧</button></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="stitch-preview-area" id="stitchContainer">
+                    <div class="exit-fullscreen-btn" onclick="togglePreviewFullscreen()"><i class="fa-solid fa-compress"></i> 退出全屏</div>
+                    <div class="stitch-preview-header">
+                        <div class="preview-title-row">
+                            <span class="preview-title-text"><i class="fa-solid fa-image"></i> 拼接预览 (Preview)</span>
+                            <span id="previewDims"></span>
+                        </div>
+                        <div class="main-tools-row">
+                             <div class="edit-btn" onclick="toggleEditTool('brush')" title="画笔" id="btn-tool-brush"><i class="fa-solid fa-paintbrush"></i></div>
+                             <div class="edit-btn" onclick="toggleEditTool('text')" title="文字" id="btn-tool-text"><i class="fa-solid fa-font"></i></div>
+                             <!-- 新增：人像隐身按钮 -->
+                             <div class="edit-btn" onclick="applyPrivacyMask(this)" title="一键人像隐身 (Gemini)" style="background: var(--bg-dark); color: var(--gemini-gold); border-color: var(--gemini-gold);"><i class="fa-solid fa-user-secret"></i></div>
+                             
+                             <div class="edit-btn" onclick="undoLastAction()" title="撤销"><i class="fa-solid fa-rotate-left"></i></div>
+                             <div class="edit-btn" onclick="togglePreviewFullscreen()" title="全屏"><i class="fa-solid fa-expand"></i></div>
+                             <div class="quick-templates-bar" id="templateList" style="margin-left:10px;"><div class="template-chip">对比明显</div><div class="template-chip">细节丢失</div><div class="template-chip">颜色偏差</div><div class="template-chip">画质模糊</div></div>
+                             <div class="add-template-btn" onclick="addTextTemplate()">+</div>
+                             <input type="text" id="newTemplateInput" placeholder="新模版..." style="width:80px;padding:2px;font-size:0.7rem;background:#334155;border:1px solid #555;color:white;display:none;">
+                        </div>
+                    </div>
+                    
+                    <div class="tool-settings-container">
+                         <div id="brushSettings" class="tool-settings-panel">
+                            <div class="setting-group"><span>画笔颜色:</span><input type="color" id="brushColor" value="#ffffff"></div>
+                            <div class="setting-group"><span>粗细:</span><input type="range" id="brushSize" min="2" max="50" value="5"></div>
+                        </div>
+                        <div id="textSettings" class="tool-settings-panel">
+                            <span style="font-size:0.8rem;color:var(--accent);">编辑选中文字:</span>
+                            <div class="setting-group"><span>字号:</span><input type="range" id="textSize" min="12" max="100" value="30"></div>
+                            <div class="setting-group"><span>颜色:</span><input type="color" id="textColor" value="#000000"></div>
+                        </div>
+                    </div>
+
+                    <div class="stitch-canvas-wrapper" id="stitchWrapper">
+                        <canvas id="stitchCanvas"></canvas>
+                        <div id="brushCursor" class="brush-cursor"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 公池视图 -->
+        <div id="view-public-pool" class="view-container">
+            <h2 style="margin:0;padding-bottom:10px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;">
+                <span><i class="fa-solid fa-earth-americas"></i> 公池资源库</span>
+                <span style="font-size:0.8rem;font-weight:normal;color:var(--text-secondary)">存储于本地，清除缓存会丢失</span>
+            </h2>
+            <div id="publicPoolList" class="pool-grid"><div style="grid-column:1/-1;text-align:center;color:#666;padding:20px;">暂无资源，请从历史记录或拼图添加</div></div>
+        </div>
+
+    </div>
+
+    <!-- 模态框: 接口设置 -->
+    <div id="settingsModal" class="modal-backdrop">
+        <div class="modal-content">
+            <div class="modal-header"><span class="modal-title">⚙️ 接口设置</span><button class="modal-close" onclick="closeSettings()">×</button></div>
+            <div style="display:flex;flex-direction:column;gap:15px;">
+                <div class="form-group"><label>Base URL</label>
+                    <!-- 修改：只保留一个选项，且为 editable 风格 (实际还是 input 方便修改) -->
+                    <input type="text" id="baseUrl" value="https://api.kuai.host">
+                </div>
+                <div class="form-group"><label>API Key</label><input type="password" id="apiKey" value="" placeholder="请输入您的 API Key"></div>
+                <!-- 修改：Gemini Key 可见 -->
+                <div class="form-group"><label>Gemini Key (Exclusive)</label><input type="text" id="geminiApiKey" value="" placeholder="专属 Gemini Key (可选)"></div>
+                <div class="form-group"><label>默认保存路径</label><div class="file-selector-group"><input type="text" id="savePath" readonly="" onclick="triggerFolderSelect()"><input type="file" id="folderInput" webkitdirectory="" directory="" style="display:none" onchange="handleFolderSelect(this)"><div class="file-btn" onclick="triggerFolderSelect()"><i class="fa-regular fa-folder-open"></i></div></div></div>
+                <button onclick="saveSettingsAndClose()">保存配置</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框: 公池选择器 -->
+    <div id="poolSelectModal" class="modal-backdrop">
+        <div class="modal-content">
+            <div class="modal-header"><span class="modal-title">从公池选择图片/视频</span><button class="modal-close" onclick="closePoolModal()">×</button></div>
+            <div id="poolSelectGrid"></div>
+            <div style="margin-top:auto;display:flex;justify-content:flex-end;">
+                <button onclick="confirmPoolSelection()" style="width:auto;padding:8px 20px;">确认引用</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 全局变量 ---
+        var tasks = []; 
+        var publicPool = [];
+        var currentFilter = 'all'; 
+        var currentCategory = 'video'; // 默认分类
+        var timerInterval = null; 
+        var scriptEpisodes = []; // 剧本分集数据
+        
+        var uploadedVideos = []; 
+        var capturedImageA = null; 
+        var capturedImageB = null; 
+        var videoPlayerA = null; 
+        var videoPlayerB = null;
+
+        var currentTool = 'none'; 
+        var drawingPaths = []; 
+        var textObjects = []; 
+        var isDrawing = false;
+        var activeTextDrag = null; 
+        var textTemplates = ["对比明显", "细节丢失", "颜色偏差", "画质模糊"]; 
+        var selectedTextIndex = null; 
+        
+        // 公池选择暂存
+        var currentPoolTarget = { hiddenId: null, previewId: null, miniId: null, type: null };
+        var selectedPoolItemUrl = null;
+
+        const DB_KEY_TASKS = 'sora_workbench_tasks';
+        const DB_KEY_SETTINGS = 'sora_workbench_settings';
+        const DB_KEY_TEMPLATES = 'sora_workbench_templates';
+        const DB_KEY_PUBLIC_POOL = 'sora_workbench_public_pool';
+        const DB_KEY_SCRIPT_TEXT = 'sora_workbench_script_text';
+        const DB_KEY_SCRIPT_EPISODES = 'sora_workbench_script_episodes';
+        const GEMINI_MODEL = "gemini-2.5-flash-preview-09-2025";
+        const GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image-preview"; // Updated for Image Editing support
+
+        // --- 核心工具函数 ---
+        function downloadSourceCode() {
+            const blob = new Blob([document.documentElement.outerHTML], { type: 'text/html' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `Sora_Workbench_${new Date().toISOString().slice(0,10)}.html`;
+            link.click();
+            showToast("✅ 源码已保存！");
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            if(t) { t.innerText = msg; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 3000); }
+        }
+        
+        // --- 导航系统 ---
+        function selectL1(category) {
+            document.querySelectorAll('.l1-item').forEach(el => el.classList.remove('active'));
+            document.getElementById('l1-' + category).classList.add('active');
+            
+            // 隐藏所有菜单
+            document.getElementById('menu-video').style.display = 'none';
+            document.getElementById('menu-characters').style.display = 'none';
+            document.getElementById('menu-image-edit').style.display = 'none';
+            document.getElementById('menu-public-pool').style.display = 'none';
+            document.getElementById('menu-script').style.display = 'none';
+            
+            // Gemini 开关全局显示
+            const geminiSwitch = document.getElementById('gemini-switch-container');
+            
+            // 默认全部显示
+            geminiSwitch.style.display = 'flex';
+            
+            currentCategory = category;
+
+            if (category === 'video') {
+                document.getElementById('l2-title').innerText = '视频管理';
+                document.getElementById('menu-video').style.display = 'block';
+                switchView('sora2'); 
+            } else if (category === 'characters') {
+                document.getElementById('l2-title').innerText = '角色管理';
+                document.getElementById('menu-characters').style.display = 'block';
+                switchView('sora-character'); 
+            } else if (category === 'image-edit') {
+                document.getElementById('l2-title').innerText = '图像处理';
+                document.getElementById('menu-image-edit').style.display = 'block';
+                switchView('collage'); 
+            } else if (category === 'public-pool') {
+                document.getElementById('l2-title').innerText = '资源库';
+                document.getElementById('menu-public-pool').style.display = 'block';
+                switchView('public-pool');
+            } else if (category === 'script') {
+                document.getElementById('l2-title').innerText = '剧本策划';
+                document.getElementById('menu-script').style.display = 'block';
+                switchView('script-text'); 
+            }
+            // 确保开关状态 UI 同步
+            toggleGeminiMode(document.getElementById('geminiToggle').checked);
+        }
+
+        function switchView(viewName) {
+            document.querySelectorAll('.l2-menu li').forEach(el => el.classList.remove('active'));
+            const isCharMenu = document.getElementById('menu-characters').style.display === 'block';
+            let navId = '';
+            
+            if (viewName.startsWith('script-')) {
+                navId = 'nav-' + viewName;
+            } else if (viewName === 'history') {
+                // 根据当前一级类目高亮对应的历史按钮
+                if (currentCategory === 'video') navId = 'nav-history';
+                else if (currentCategory === 'characters') navId = 'nav-history-char';
+                else if (currentCategory === 'image-edit') navId = 'nav-history-image';
+            }
+            else if (viewName === 'sora-character') navId = 'nav-sora-character';
+            else if (viewName === 'collage') navId = 'nav-collage';
+            else if (viewName === 'public-pool') navId = 'nav-public-pool';
+            else navId = 'nav-sora2';
+            
+            const navEl = document.getElementById(navId);
+            if(navEl) navEl.classList.add('active');
+            
+            document.querySelectorAll('.view-container').forEach(el => el.classList.remove('active'));
+            document.getElementById(`view-${viewName}`).classList.add('active');
+            
+            if(viewName === 'history') renderHistory();
+            if(viewName === 'public-pool') renderPublicPool();
+            if(viewName === 'script-results') renderScriptResults(); 
+            if(viewName === 'script-refine') renderRefineList();   
+        }
+
+        // --- 锁定输入框逻辑 ---
+        function toggleInputLock(id, btn) {
+            const select = document.getElementById(id);
+            if (select.disabled) {
+                select.disabled = false;
+                btn.classList.remove('locked');
+                btn.innerHTML = '<i class="fa-solid fa-unlock"></i>';
+            } else {
+                select.disabled = true;
+                btn.classList.add('locked');
+                btn.innerHTML = '<i class="fa-solid fa-lock"></i>';
+            }
+        }
+
+        // --- Gemini 开关逻辑 ---
+        function toggleGeminiMode(enabled) {
+            const selects = ['splitModelSelect', 'refineModelSelect'];
+            const GEMINI_VAL = 'gemini-3-pro';
+            const splitCard = document.getElementById('splitModelCard');
+            const refineCard = document.getElementById('refineModelCard');
+            
+            if (enabled) {
+                const geminiKey = document.getElementById('geminiApiKey').value;
+                if (!geminiKey) { /* Silent check */ }
+
+                selects.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    
+                    let opt = el.querySelector(`option[value="${GEMINI_VAL}"]`);
+                    if (!opt) {
+                        opt = document.createElement('option');
+                        opt.value = GEMINI_VAL;
+                        opt.text = "Gemini (Exclusive)";
+                        el.appendChild(opt);
+                    }
+                    if (!el.dataset.prevVal) el.dataset.prevVal = el.value;
+                    el.value = GEMINI_VAL;
+                    el.disabled = true;
+                    el.style.cursor = 'not-allowed';
+                    el.style.background = '#162032';
+                    el.style.color = '#fbbf24';
+                    el.style.fontWeight = 'bold';
+                });
+                
+                if(splitCard) splitCard.classList.add('gemini-active');
+                if(refineCard) refineCard.classList.add('gemini-active');
+
+            } else {
+                selects.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.disabled = false;
+                    el.style.cursor = 'default';
+                    el.style.background = '#0f172a';
+                    el.style.color = 'white';
+                    el.style.fontWeight = 'normal';
+                    
+                    if (el.dataset.prevVal) el.value = el.dataset.prevVal;
+                    const opt = el.querySelector(`option[value="${GEMINI_VAL}"]`);
+                    if (opt && el.value !== GEMINI_VAL) opt.remove();
+                });
+                
+                if(splitCard) splitCard.classList.remove('gemini-active');
+                if(refineCard) refineCard.classList.remove('gemini-active');
+            }
+        }
+
+        // --- 数据存取 ---
+        function loadHistoryFromLocal() {
+            try {
+                const data = localStorage.getItem(DB_KEY_TASKS);
+                if (data) {
+                    tasks = JSON.parse(data);
+                    tasks.forEach(t => { if(typeof t.startTime === 'string') t.startTime = new Date(t.startTime); });
+                }
+                const poolData = localStorage.getItem(DB_KEY_PUBLIC_POOL);
+                if (poolData) publicPool = JSON.parse(poolData);
+                const settings = localStorage.getItem(DB_KEY_SETTINGS);
+                if(settings) {
+                    const s = JSON.parse(settings);
+                    if(s.baseUrl) document.getElementById('baseUrl').value = s.baseUrl;
+                    if(s.apiKey) document.getElementById('apiKey').value = s.apiKey;
+                    if(s.geminiApiKey) document.getElementById('geminiApiKey').value = s.geminiApiKey; 
+                    if(s.savePath) document.getElementById('savePath').value = s.savePath;
+                }
+                
+                const sText = localStorage.getItem(DB_KEY_SCRIPT_TEXT);
+                if(sText) document.getElementById('scriptInput').value = sText;
+                const sEps = localStorage.getItem(DB_KEY_SCRIPT_EPISODES);
+                if(sEps) scriptEpisodes = JSON.parse(sEps);
+                
+                updateScriptStats();
+            } catch(e) { console.error("Load Failed", e); }
+        }
+
+        function saveHistoryToLocal() {
+            try { localStorage.setItem(DB_KEY_TASKS, JSON.stringify(tasks)); } catch(e) {
+                const leanTasks = tasks.map(t => ({...t, images: []}));
+                localStorage.setItem(DB_KEY_TASKS, JSON.stringify(leanTasks));
+            }
+        }
+        
+        function savePublicPoolToLocal() {
+            try { localStorage.setItem(DB_KEY_PUBLIC_POOL, JSON.stringify(publicPool)); } catch(e) {
+                showToast("存储空间不足，无法保存更多资源");
+            }
+        }
+        
+        function loadTemplatesFromLocal() {
+            try {
+                const saved = localStorage.getItem(DB_KEY_TEMPLATES);
+                if (saved) textTemplates = JSON.parse(saved);
+            } catch(e) { console.error("Templates Load Failed", e); }
+        }
+        function saveTemplatesToLocal() { localStorage.setItem(DB_KEY_TEMPLATES, JSON.stringify(textTemplates)); }
+
+        function saveScriptData() {
+            localStorage.setItem(DB_KEY_SCRIPT_TEXT, document.getElementById('scriptInput').value);
+            localStorage.setItem(DB_KEY_SCRIPT_EPISODES, JSON.stringify(scriptEpisodes));
+        }
+
+        function saveSettingsAndClose() {
+            localStorage.setItem(DB_KEY_SETTINGS, JSON.stringify({
+                baseUrl: document.getElementById('baseUrl').value,
+                apiKey: document.getElementById('apiKey').value,
+                geminiApiKey: document.getElementById('geminiApiKey').value,
+                savePath: document.getElementById('savePath').value
+            }));
+            closeSettings();
+            if(document.getElementById('geminiToggle').checked) {
+                // Just toggle refresh
+            }
+        }
+
+        // --- Gemini Helper (Text) ---
+        async function callGeminiLLM(prompt, apiKey) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }]
+            };
+            
+            // Retry logic for Quota/Rate Limit
+            let attempts = 0;
+            const maxAttempts = 3;
+            let lastError = null;
+            
+            while (attempts < maxAttempts) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (response.status === 429 || response.status === 503) {
+                         const waitTime = Math.pow(2, attempts) * 1000 + 1000;
+                         console.warn(`Gemini API Busy (Attempt ${attempts+1}), retrying in ${waitTime}ms...`);
+                         await new Promise(r => setTimeout(r, waitTime));
+                         attempts++;
+                         lastError = new Error(`API Rate Limited (${response.status})`);
+                         continue;
+                    }
+
+                    const data = await response.json();
+                    if (data.error) {
+                        lastError = new Error(data.error.message);
+                        if(data.error.code === 429 || data.error.message.includes("quota")) {
+                             const waitTime = Math.pow(2, attempts) * 1000 + 1000;
+                             await new Promise(r => setTimeout(r, waitTime));
+                             attempts++;
+                             continue;
+                        }
+                        throw lastError;
+                    }
+                    return data.candidates?.[0]?.content?.parts?.[0]?.text || "No response text.";
+
+                } catch (e) {
+                    lastError = e;
+                    if (attempts === maxAttempts - 1) break;
+                    attempts++;
+                    await new Promise(r => setTimeout(r, 2000));
+                }
+            }
+            throw lastError || new Error("Failed to connect to Gemini API after multiple attempts.");
+        }
+        
+        // --- Gemini Helper (Image Edit) ---
+        async function callGeminiImageEdit(prompt, base64Image, apiKey) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_IMAGE_MODEL}:generateContent?key=${apiKey}`;
+            const cleanBase64 = base64Image.split(',')[1] || base64Image;
+            
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: prompt },
+                        { inline_data: { mime_type: "image/jpeg", data: cleanBase64 } }
+                    ]
+                }],
+                generationConfig: { responseModalities: ["IMAGE"] }
+            };
+            
+            // Retry logic
+            let attempts = 0;
+            const maxAttempts = 5; // Increased for image gen
+            let lastError = null;
+            
+            while (attempts < maxAttempts) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (response.status === 429 || response.status === 503) {
+                         const waitTime = Math.pow(2, attempts) * 1000 + 2000; 
+                         console.warn(`Gemini API Busy (Attempt ${attempts+1}), retrying in ${waitTime}ms...`);
+                         await new Promise(r => setTimeout(r, waitTime));
+                         attempts++;
+                         lastError = new Error(`API Rate Limited (${response.status})`);
+                         continue;
+                    }
+
+                    const data = await response.json();
+                    
+                    if (data.error) {
+                         lastError = new Error(data.error.message);
+                         if (data.error.message.includes("Quota exceeded") || data.error.code === 429) {
+                             const waitTime = Math.pow(2, attempts) * 1000 + 2000;
+                             console.warn(`Quota hit (Attempt ${attempts+1}), retrying in ${waitTime}ms...`);
+                             await new Promise(r => setTimeout(r, waitTime));
+                             attempts++;
+                             continue;
+                         }
+                         throw lastError;
+                    }
+                    
+                    const imgData = data.candidates?.[0]?.content?.parts?.find(p => p.inline_data)?.inline_data?.data;
+                    if (!imgData) throw new Error("API Returned no image data.");
+                    
+                    return `data:image/png;base64,${imgData}`;
+
+                } catch (e) {
+                    lastError = e;
+                    if (attempts === maxAttempts - 1) break;
+                    attempts++;
+                    await new Promise(r => setTimeout(r, 3000));
+                }
+            }
+            throw lastError || new Error("Failed to connect to Gemini API after multiple attempts.");
+        }
+
+        // --- 剧本模块逻辑 ---
+
+        // 1. 文本相关
+        function updateScriptStats() {
+            const text = document.getElementById('scriptInput').value;
+            const count = text.length;
+            const estSecs = Math.ceil(count / 5); 
+            document.getElementById('wordCount').innerText = count;
+            document.getElementById('estTotalDuration').innerText = formatTime(estSecs);
+        }
+        
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            return `${m}分${s}秒`;
+        }
+
+        function saveScriptText() {
+            saveScriptData();
+            const badge = document.getElementById('saveStatus');
+            badge.style.display = 'inline';
+            setTimeout(() => badge.style.display = 'none', 2000);
+            showToast("文本已保存");
+        }
+
+        function importScriptFile(input) {
+            const file = input.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('scriptInput').value = e.target.result;
+                updateScriptStats();
+                saveScriptText();
+            };
+            reader.readAsText(file);
+            input.value = '';
+        }
+
+        // 2. 拆集相关
+        function selectStrategy(btn) {
+            btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active-a'));
+            btn.classList.add('active-a');
+        }
+
+        async function startAiSplit(btn) {
+            const text = document.getElementById('scriptInput').value.trim();
+            if (!text || text.length < 10) { showToast("❌ 请先在“文本素材”中输入足够的内容"); return; }
+            
+            const modelSelect = document.getElementById('splitModelSelect');
+            const isGemini = modelSelect.value === 'gemini-3-pro';
+            const splitMethod = document.getElementById('splitMethod').value;
+            const splitValue = document.getElementById('splitValue').value;
+            const strategyBtn = document.querySelector('.active-a[data-val]');
+            const strategy = strategyBtn ? strategyBtn.getAttribute('data-val') : '剧情完整';
+
+            let activeApiKey = null;
+
+            if (isGemini) {
+                const geminiKey = document.getElementById('geminiApiKey').value;
+                const defaultKey = document.getElementById('apiKey').value;
+                activeApiKey = geminiKey || defaultKey;
+                
+                if (!activeApiKey) {
+                    showToast("🚫 错误：未配置 API Key");
+                    openSettings();
+                    return;
+                }
+                
+                // Button Loading State
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '<i class="fa-solid fa-spinner"></i> 处理中...';
+                btn.classList.add('btn-loading');
+                
+                // Construct Prompt
+                const prompt = `
+You are a professional script editor. Please split the following text into episodes based on these requirements:
+- Method: ${splitMethod} (Value: ${splitValue})
+- Strategy: ${strategy}
+- Output Format: JSON array of objects with 'title' and 'content' keys. Do not wrap in markdown code blocks.
+
+Text to split:
+${text}
+                `;
+
+                try {
+                    const resultText = await callGeminiLLM(prompt, activeApiKey);
+                    let cleanJson = resultText.replace(/```json/g, '').replace(/```/g, '').trim();
+                    const jsonResult = JSON.parse(cleanJson);
+                    
+                    scriptEpisodes = jsonResult.map((item, i) => ({
+                        id: Date.now() + i,
+                        index: i + 1,
+                        content: item.content || item.body || "",
+                        duration: Math.ceil((item.content?.length || 0) / 5),
+                        status: 'unconfirmed'
+                    }));
+                    
+                    saveScriptData();
+                    showToast("✅ Gemini 拆解完成！");
+                    
+                    btn.innerHTML = originalText;
+                    btn.classList.remove('btn-loading');
+                    return; 
+
+                } catch (e) {
+                    console.error(e);
+                    showToast("❌ Gemini 调用失败，转为本地模拟...");
+                    // Fallback handled below
+                }
+            } else {
+                showToast("⏳ 模拟 AI 正在拆解剧本...");
+            }
+            
+            // Simulation Fallback
+            setTimeout(() => {
+                scriptEpisodes = [];
+                const chunks = text.match(/.{1,200}/g) || ["示例文本片段..."];
+                chunks.forEach((chunk, i) => {
+                    scriptEpisodes.push({
+                        id: Date.now() + i,
+                        index: i + 1,
+                        content: chunk,
+                        duration: Math.ceil(chunk.length / 5),
+                        status: 'unconfirmed'
+                    });
+                });
+                saveScriptData();
+                showToast("✅ 拆集完成 (模拟)");
+                
+                // Reset Button
+                if(isGemini) { // If fallback from gemini
+                    const originalText = '<i class="fa-solid fa-wand-magic-sparkles"></i> AI 生成分集方案';
+                    btn.innerHTML = originalText;
+                    btn.classList.remove('btn-loading');
+                }
+            }, 1000);
+        }
+
+        // 3. 结果相关
+        function renderScriptResults() {
+            const container = document.getElementById('resultsList');
+            container.innerHTML = '';
+            
+            if (scriptEpisodes.length === 0) {
+                container.innerHTML = '<div class="empty-state"><i class="fa-solid fa-clipboard-list"></i><p>暂无拆分结果，请先在“AI 拆集”中生成</p></div>';
+                return;
+            }
+
+            scriptEpisodes.forEach((ep, index) => {
+                const div = document.createElement('div');
+                div.className = `episode-card ${ep.status}`;
+                div.innerHTML = `
+                    <div class="ep-header">
+                        <div class="ep-title">第 ${index + 1} 集</div>
+                        <div class="ep-meta">
+                            <span>${ep.content.length}字</span>
+                            <span>≈${ep.duration}秒</span>
+                            <span style="color:${ep.status === 'confirmed' ? 'var(--success)' : 'var(--warning)'}">
+                                ${ep.status === 'confirmed' ? '已确认' : '未确认'}
+                            </span>
+                            <div class="ep-action-btn delete" onclick="deleteEpisode(${index})" title="删除此集">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <textarea class="ep-content-editable" onchange="updateEpisodeContent(${index}, this.value)">${ep.content}</textarea>
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        function addNewEpisode() {
+            const newEp = {
+                id: Date.now(),
+                index: scriptEpisodes.length + 1,
+                content: "新分集内容...",
+                duration: 0,
+                status: 'unconfirmed'
+            };
+            scriptEpisodes.push(newEp);
+            saveScriptData();
+            renderScriptResults();
+            showToast("已添加新分集");
+        }
+        
+        function deleteEpisode(index) {
+            if(!confirm(`确定删除第 ${index+1} 集吗？`)) return;
+            scriptEpisodes.splice(index, 1);
+            scriptEpisodes.forEach((ep, i) => ep.index = i + 1);
+            saveScriptData();
+            renderScriptResults();
+            showToast("已删除分集");
+        }
+        
+        function updateEpisodeContent(index, newContent) {
+            if(scriptEpisodes[index]) {
+                scriptEpisodes[index].content = newContent;
+                scriptEpisodes[index].duration = Math.ceil(newContent.length / 5);
+                saveScriptData();
+            }
+        }
+
+        // 4. 微调相关
+        function renderRefineList() {
+            const list = document.getElementById('refineList');
+            list.innerHTML = '';
+            
+            if (scriptEpisodes.length === 0) {
+                list.innerHTML = '<div style="padding:10px; color:#666;">暂无集数</div>';
+                return;
+            }
+
+            scriptEpisodes.forEach((ep, index) => {
+                const div = document.createElement('div');
+                div.className = 'episode-card'; // 复用样式
+                div.style.marginBottom = '10px';
+                div.style.cursor = 'pointer';
+                div.innerHTML = `<div class="ep-title">第 ${index + 1} 集</div><div class="ep-meta" style="font-size:0.75rem">${ep.content.substring(0, 15)}...</div>`;
+                div.onclick = () => selectEpisodeForRefine(index, div);
+                list.appendChild(div);
+            });
+        }
+
+        let currentRefineIndex = -1;
+
+        function selectEpisodeForRefine(index, domElement) {
+            currentRefineIndex = index;
+            // 高亮
+            document.querySelectorAll('#refineList .episode-card').forEach(el => el.classList.remove('selected'));
+            domElement.classList.add('selected');
+            
+            // 切换右侧视图
+            document.getElementById('refineEmpty').style.display = 'none';
+            document.getElementById('refineWorkspace').style.display = 'flex';
+            
+            const ep = scriptEpisodes[index];
+            document.getElementById('refineTitle').innerHTML = `微调：第 ${index + 1} 集 <span style="font-size:0.8rem;font-weight:normal;color:#888;">(模型: ${document.getElementById('refineModelSelect').value})</span>`;
+            document.getElementById('refineContentPreview').value = ep.content;
+        }
+
+        async function regenerateSingleEpisode(btn) {
+            if (currentRefineIndex === -1) return;
+            
+            const modelSelect = document.getElementById('refineModelSelect');
+            const isGemini = modelSelect.value === 'gemini-3-pro';
+            const ep = scriptEpisodes[currentRefineIndex];
+            
+            // Loading State
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-spinner"></i> 处理中...';
+            btn.classList.add('btn-loading');
+            
+            if (isGemini) {
+                 const geminiKey = document.getElementById('geminiApiKey').value;
+                 const defaultKey = document.getElementById('apiKey').value;
+                 const activeApiKey = geminiKey || defaultKey;
+
+                 if(!activeApiKey) {
+                     showToast("🚫 错误：未配置 Key，无法使用 Gemini 微调");
+                     btn.innerHTML = originalText;
+                     btn.classList.remove('btn-loading');
+                     return;
+                 }
+
+                 const prompt = `
+Rewrite and refine the following script episode content to make it more engaging and cinematic.
+Original Content:
+${ep.content}
+                 `;
+
+                 try {
+                     const refinedContent = await callGeminiLLM(prompt, activeApiKey);
+                     ep.content = refinedContent;
+                     ep.status = 'confirmed';
+                     saveScriptData();
+                     document.getElementById('refineContentPreview').value = ep.content;
+                     showToast("✅ Gemini 精修完成!");
+                     
+                     btn.innerHTML = originalText;
+                     btn.classList.remove('btn-loading');
+                     return;
+                 } catch (e) {
+                     console.error(e);
+                     showToast("❌ Gemini 微调失败，转为模拟...");
+                 }
+            }
+            
+            // Fallback
+            setTimeout(() => {
+                ep.content = "[AI重写] " + ep.content;
+                ep.status = 'confirmed'; 
+                saveScriptData();
+                document.getElementById('refineContentPreview').value = ep.content;
+                showToast("✅ 重生成完成");
+                
+                btn.innerHTML = originalText;
+                btn.classList.remove('btn-loading');
+            }, 1000);
+        }
+        
+        // --- 拼图模块: 人像隐身 (NEW) ---
+        async function applyPrivacyMask(btn) {
+            const canvas = document.getElementById('stitchCanvas');
+            const base64 = canvas.toDataURL('image/png');
+            if (base64.length < 1000) { showToast("画布为空，无法处理"); return; }
+            
+            const geminiKey = document.getElementById('geminiApiKey').value;
+            const defaultKey = document.getElementById('apiKey').value;
+            const activeApiKey = geminiKey || defaultKey;
+            
+            if(!activeApiKey) {
+                showToast("🚫 错误：未配置 Key，无法启动");
+                return;
+            }
+            
+            // Loading State
+            const originalText = btn.innerHTML; // Likely an icon
+            btn.innerHTML = '<i class="fa-solid fa-spinner"></i>';
+            btn.classList.add('btn-loading');
+            
+            const prompt = "Identify all people in the image. Paint their skin, face, body parts, and HAIR in pure white color (#FFFFFF). Do NOT paint clothes or background. The goal is complete anonymization so the system cannot identify them as real people. Return the processed image only.";
+            
+            try {
+                const newImageSrc = await callGeminiImageEdit(prompt, base64, activeApiKey);
+                
+                const img = new Image();
+                img.onload = () => {
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    showToast("✅ 人像隐身处理完成");
+                    
+                    // --- 自动同步到历史记录 ---
+                    const task = {
+                        localId: Date.now(),
+                        type: 'image', // New type
+                        status: 'success',
+                        prompt: "Privacy Mask / 人像隐身",
+                        videoUrl: newImageSrc, // Store image data URL in videoUrl field to reuse structure
+                        startTime: new Date(),
+                        tagColor: null,
+                        selected: false
+                    };
+                    tasks.unshift(task);
+                    saveHistoryToLocal();
+                    
+                    btn.innerHTML = originalText;
+                    btn.classList.remove('btn-loading');
+                };
+                img.src = newImageSrc;
+                
+            } catch(e) {
+                console.error("Privacy Mask Error:", e);
+                let errorMsg = "处理失败";
+                if (e.message) {
+                    if (e.message.includes("404")) errorMsg += ": 模型不支持";
+                    else if (e.message.includes("403")) errorMsg += ": Key 无权限";
+                    else if (e.message.includes("429")) errorMsg += ": 配额超限(请稍后)";
+                    else errorMsg += ": " + e.message.substring(0, 20) + "...";
+                }
+                showToast(`❌ ${errorMsg}`);
+                
+                btn.innerHTML = originalText;
+                btn.classList.remove('btn-loading');
+            }
+        }
+
+        // --- 修复: 模版添加与保存 (renderTemplates 定义在此处) ---
+        function addTextTemplate() { 
+            const t = prompt("请输入新模版文字", "New Template");
+            if(t) {
+                textTemplates.push(t); 
+                saveTemplatesToLocal();
+                renderTemplates(); 
+            }
+        }
+
+        function renderTemplates() {
+            const list = document.getElementById('templateList');
+            if (!list) return;
+            list.innerHTML = '';
+            textTemplates.forEach((t, index) => {
+                const chip = document.createElement('div');
+                chip.className = 'template-chip';
+                chip.innerText = t;
+                chip.onclick = () => addTextToCanvas(t);
+                // Optional: Add delete on right click
+                chip.oncontextmenu = (e) => {
+                    e.preventDefault();
+                    if(confirm('删除此模版?')) {
+                        textTemplates.splice(index, 1);
+                        saveTemplatesToLocal();
+                        renderTemplates();
+                    }
+                };
+                list.appendChild(chip);
+            });
+        }
+        
+        function addTextToCanvas(txt) { textObjects.push({text:txt,x:100,y:100,size:30,color:'#fff'}); renderStitch(); }
+        function exportStitchImage() { 
+            const c=document.getElementById('stitchCanvas'); 
+            const url = c.toDataURL('image/jpeg', 0.9);
+            const a = document.createElement('a'); a.href = url; a.download = 'stitch.jpg'; a.click();
+            // Sync to history
+            tasks.unshift({ localId:Date.now(), type:'image', status:'success', prompt:'Collage Export / 拼图导出', videoUrl:url, startTime:new Date(), tagColor:null, selected:false });
+            saveHistoryToLocal();
+            showToast("已导出并同步至历史记录");
+        }
+        function undoLastAction() { if(drawingPaths.length)drawingPaths.pop(); else if(textObjects.length)textObjects.pop(); renderStitch(); }
+        function togglePreviewFullscreen() { document.getElementById('stitchContainer').classList.toggle('fullscreen'); }
+        function showLightboxVideo(u) { document.getElementById('lightbox-container').innerHTML=`<video src="${u}" controls autoplay></video>`; document.getElementById('lightbox').classList.add('active'); }
+        function showLightboxImg(u) { document.getElementById('lightbox-container').innerHTML=`<img src="${u}">`; document.getElementById('lightbox').classList.add('active'); }
+        function closeLightbox() { document.getElementById('lightbox').classList.remove('active'); }
+        function openSettings() { document.getElementById('settingsModal').classList.add('active'); }
+        function closeSettings() { document.getElementById('settingsModal').classList.remove('active'); }
+        function triggerFolderSelect() { document.getElementById('folderInput').click(); }
+        function handleFolderSelect(i) { if(i.files.length) document.getElementById('savePath').value=i.files[0].webkitRelativePath.split('/')[0]; }
+        function handleImageUpload(i,h,p,m) { if(i.files[0]){const r=new FileReader();r.onload=e=>{document.getElementById(p).src=e.target.result;document.getElementById(m).style.display='flex';document.getElementById(h).value=e.target.result;};r.readAsDataURL(i.files[0]);} }
+        function removeImage(i,h,m) { document.getElementById(i).value='';document.getElementById(h).value='';document.getElementById(m).style.display='none'; }
+
+        // --- 修复: 初始化逻辑封装 ---
+        function setupCanvasInteractions() {
+            const cvs = document.getElementById('stitchCanvas');
+            if(!cvs) return;
+            cvs.addEventListener('mousedown',e=>{
+                const r=cvs.getBoundingClientRect(); const x=e.clientX-r.left, y=e.clientY-r.top;
+                if(currentTool==='brush'){isDrawing=true;drawingPaths.push({points:[{x,y}],color:document.getElementById('brushColor').value,size:document.getElementById('brushSize').value});}
+                else { selectedTextIndex=textObjects.findIndex(t=>Math.abs(t.x-x)<20&&Math.abs(t.y-y)<20); if(selectedTextIndex>=0) activeTextDrag=selectedTextIndex; }
+                renderStitch();
+            });
+            window.addEventListener('mousemove',e=>{
+                const r=cvs.getBoundingClientRect(); const x=e.clientX-r.left, y=e.clientY-r.top;
+                if(currentTool==='brush') { document.getElementById('brushCursor').style.left=e.clientX+'px';document.getElementById('brushCursor').style.top=e.clientY+'px'; if(isDrawing) { drawingPaths[drawingPaths.length-1].points.push({x,y}); renderStitch(); } }
+                else if(activeTextDrag!==null) { textObjects[activeTextDrag].x=x; textObjects[activeTextDrag].y=y; renderStitch(); }
+            });
+            window.addEventListener('mouseup',()=>{isDrawing=false;activeTextDrag=null;});
+        }
+
+        function setupTextSettingsListeners() {
+            const ts = document.getElementById('textSize');
+            const tc = document.getElementById('textColor');
+            if(ts) ts.addEventListener('input',e=>{if(selectedTextIndex!==-1){textObjects[selectedTextIndex].size=e.target.value;renderStitch();}});
+            if(tc) tc.addEventListener('input',e=>{if(selectedTextIndex!==-1){textObjects[selectedTextIndex].color=e.target.value;renderStitch();}});
+        }
+
+        function setupVideoListeners() {
+            [videoPlayerA,videoPlayerB].forEach((p,i)=>{
+                if(p) {
+                    p.addEventListener('loadedmetadata',()=>{document.getElementById(`seekBar${i===0?'A':'B'}`).max=p.duration;});
+                    p.addEventListener('timeupdate',()=>{document.getElementById(`seekBar${i===0?'A':'B'}`).value=p.currentTime; document.getElementById(`timeDisplay${i===0?'A':'B'}`).innerText=p.currentTime.toFixed(2);});
+                }
+            });
+        }
+
+        // --- 修复: 补回 updateTaskTimers 和 updateBadges ---
+        function updateTaskTimers() {
+            const activeTimers = document.querySelectorAll('.timer-active');
+            const now = new Date();
+            activeTimers.forEach(el => {
+                const localId = parseInt(el.getAttribute('data-id'));
+                const task = tasks.find(t => t.localId === localId);
+                if (task && (task.status === 'processing' || task.status === 'pending')) {
+                    const diff = Math.floor((now - new Date(task.startTime)) / 1000);
+                    el.innerText = `⏳ ${diff}s...`;
+                }
+            });
+        }
+
+        function updateBadges() {
+            const count = tasks.filter(t => t.status === 'processing' || t.status === 'pending').length;
+            const b1 = document.getElementById('badge-l1'); if(b1) { b1.innerText=count; b1.style.display=count>0?'flex':'none'; }
+            const b2 = document.getElementById('badge-l2'); if(b2) { b2.innerText=count; b2.style.display=count>0?'flex':'none'; }
+            const b3 = document.getElementById('badge-l2-char'); if(b3) { b3.innerText=count; b3.style.display=count>0?'flex':'none'; }
+            
+            // New image badge
+            const bImage = document.getElementById('badge-l2-image');
+            if (bImage) { bImage.innerText=count; bImage.style.display=count>0?'flex':'none'; }
+        }
+
+        // --- 公池/拼图/通用 ---
+        function addToPublicPool(item) { publicPool.unshift(item); savePublicPoolToLocal(); showToast("已加入公池"); renderPublicPool(); }
+        function addHistoryToPool(localId) { const task = tasks.find(t => t.localId === localId); if (task && task.videoUrl) addToPublicPool({id: Date.now(), type: 'video', url: task.videoUrl, thumb: task.videoUrl}); }
+        function addStitchToPool() { const c = document.getElementById('stitchCanvas'); if(capturedImageA && capturedImageB) addToPublicPool({id: Date.now(), type: 'image', url: c.toDataURL('image/jpeg',0.8)}); else showToast("无拼图"); }
+        function deleteFromPool(id) { if(confirm("删除?")) { publicPool = publicPool.filter(p=>p.id!==id); savePublicPoolToLocal(); renderPublicPool(); } }
+        function renderPublicPool() {
+            const list = document.getElementById('publicPoolList'); if(!list) return; list.innerHTML = '';
+            if(publicPool.length===0) { list.innerHTML='<div style="grid-column:1/-1;text-align:center;color:#666;padding:20px;">暂无资源</div>'; return; }
+            publicPool.forEach(p => {
+                const div = document.createElement('div'); div.className = 'pool-item';
+                div.innerHTML = `<div onclick="showLightboxVideo('${p.url}')">${p.type==='video'?`<video src="${p.url}" class="pool-thumb" muted onmouseover="this.play()" onmouseout="this.pause()"></video>`:`<img src="${p.url}" class="pool-thumb">`}</div><div class="pool-info"><span class="pool-type-badge">${p.type}</span><i class="fa-solid fa-trash" style="cursor:pointer;color:var(--error)" onclick="deleteFromPool(${p.id})"></i></div>`;
+                list.appendChild(div);
+            });
+        }
+        function openPoolModal(iid, hid, pid, mid, type) { currentPoolTarget = {hiddenId:hid, previewId:pid, miniId:mid, type:type||'image'}; selectedPoolItemUrl=null; renderPoolSelectGrid(); document.getElementById('poolSelectModal').classList.add('active'); }
+        function closePoolModal() { document.getElementById('poolSelectModal').classList.remove('active'); }
+        function renderPoolSelectGrid() {
+            const g = document.getElementById('poolSelectGrid'); g.innerHTML='';
+            publicPool.forEach(p => {
+                const d = document.createElement('div'); d.className='pool-select-item';
+                d.onclick=function(){document.querySelectorAll('.pool-select-item').forEach(e=>e.classList.remove('selected'));this.classList.add('selected');selectedPoolItemUrl=p.url;};
+                d.innerHTML = p.type==='video'?`<video src="${p.url}" style="width:100%;height:100px;object-fit:cover;"></video>`:`<img src="${p.url}" style="width:100%;height:100px;object-fit:cover;">`;
+                g.appendChild(d);
+            });
+        }
+        function confirmPoolSelection() {
+            if(selectedPoolItemUrl) {
+                if(currentPoolTarget.type==='video_collage') { uploadedVideos.push({id:Date.now(),file:{size:0},url:selectedPoolItemUrl,name:"Pool Video"}); renderVideoLibrary(); }
+                else if(currentPoolTarget.hiddenId) { document.getElementById(currentPoolTarget.hiddenId).value=selectedPoolItemUrl; document.getElementById(currentPoolTarget.previewId).src=selectedPoolItemUrl; document.getElementById(currentPoolTarget.miniId).style.display='flex'; }
+                closePoolModal(); showToast("已引用");
+            } else showToast("未选择");
+        }
+
+        // --- 历史记录渲染 ---
+        function renderHistory() {
+            const c = document.getElementById('history-list'); if(!c) return;
+            
+            // Filter based on currentCategory
+            let visible = tasks;
+            if (currentCategory === 'video') visible = visible.filter(t => t.type === 'video');
+            else if (currentCategory === 'characters') visible = visible.filter(t => t.type === 'character');
+            else if (currentCategory === 'image-edit') visible = visible.filter(t => t.type === 'image');
+            
+            // Filter based on color tag
+            if (currentFilter !== 'all') {
+                visible = visible.filter(t => t.tagColor === currentFilter);
+            }
+            
+            c.innerHTML = '';
+            if(visible.length===0) { c.innerHTML='<div class="empty-state"><i class="fa-solid fa-layer-group"></i><p>暂无相关记录</p></div>'; return; }
+            
+            visible.forEach(t => {
+                const d = document.createElement('div'); d.className = `history-card ${t.tagColor?`tag-${t.tagColor}`:''} ${t.selected?'selected':''} ${t.orientation==='portrait'?'is-portrait':'is-landscape'}`;
+                d.onclick=(e)=>{if(e.target===d||e.target.classList.contains('history-card')) toggleSelection(t.localId)};
+                
+                let media = '';
+                if (t.status === 'success' && t.videoUrl) {
+                    if (t.type === 'image') {
+                        // Image Display
+                        media = `<img src="${t.videoUrl}" style="width:100%;height:100%;object-fit:cover;" onclick="showLightboxImg('${t.videoUrl}')">`;
+                    } else {
+                        // Video Display
+                        media = `<video src="${t.videoUrl}" muted loop playsinline onmouseover="this.play().catch(()=>{})" onmouseout="this.pause()"></video>`;
+                    }
+                } else if (t.status === 'processing') {
+                    media = `<div class="history-loader"></div>`;
+                } else {
+                    media = `<i class="fa-solid fa-triangle-exclamation"></i>`;
+                }
+
+                // Different button for image vs video (Image doesn't need 'Play' etc, but lightbox is enough)
+                const overlayActions = t.type === 'image' 
+                    ? `<div class="action-circle-btn" onclick="event.stopPropagation();showLightboxImg('${t.videoUrl}')"><i class="fa-solid fa-magnifying-glass-plus"></i></div>`
+                    : `<div class="action-circle-btn" onclick="event.stopPropagation();showLightboxVideo('${t.videoUrl}')"><i class="fa-solid fa-expand"></i></div>`;
+
+                d.innerHTML = `<div class="history-preview">${media}<div class="video-overlay-actions">${overlayActions}</div><div style="position:absolute;top:8px;left:8px;z-index:5"><input type="checkbox" class="card-checkbox" ${t.selected?'checked':''} onclick="event.stopPropagation();toggleSelection(${t.localId})"></div></div><div class="history-prompt">${t.prompt}</div><div class="card-footer"><span>#${t.localId.toString().slice(-4)}</span><div style="display:flex;gap:6px;">${t.status==='success'?`<div class="tag-dot" style="width:auto;padding:0 6px;border-radius:4px;background:#334155;color:#fff;font-size:10px" onclick="event.stopPropagation();addHistoryToPool(${t.localId})">入池</div>`:''}<div class="tag-dots"><div class="tag-dot" style="background:var(--tag-red)" onclick="event.stopPropagation();setTaskColor(${t.localId},'red')"></div></div></div></div>`;
+                c.appendChild(d);
+            });
+        }
+        function toggleSelection(id) { const t=tasks.find(x=>x.localId===id); if(t) { t.selected=!t.selected; renderHistory(); } }
+        function setTaskColor(id, col) { const t=tasks.find(x=>x.localId===id); if(t) { t.tagColor=t.tagColor===col?null:col; saveHistoryToLocal(); renderHistory(); } }
+        function toggleSelectAll() { const v = currentFilter==='all'?tasks:tasks.filter(t=>t.tagColor===currentFilter); const s = v.every(t=>t.selected); v.forEach(t=>t.selected=!s); renderHistory(); }
+        function deleteSelected() { if(confirm("删除?")) { tasks=tasks.filter(t=>!t.selected); saveHistoryToLocal(); renderHistory(); } }
+        function downloadSelected() { const s = tasks.filter(t=>t.selected&&t.videoUrl); if(!s.length) alert("无视频"); s.forEach(t=>window.open(t.videoUrl)); }
+        function setFilter(c) { currentFilter=c; renderHistory(); }
+        function setGridLayout(s) { document.getElementById('history-list').className=s==='large'?'grid-large':'grid-small'; }
+        function showLightboxImg(u) { document.getElementById('lightbox-container').innerHTML=`<img src="${u}">`; document.getElementById('lightbox').classList.add('active'); }
+        function showLightboxVideo(u) { document.getElementById('lightbox-container').innerHTML=`<video src="${u}" controls autoplay></video>`; document.getElementById('lightbox').classList.add('active'); }
+        function closeLightbox() { document.getElementById('lightbox').classList.remove('active'); }
+        function openSettings() { document.getElementById('settingsModal').classList.add('active'); }
+        function closeSettings() { document.getElementById('settingsModal').classList.remove('active'); }
+        function triggerFolderSelect() { document.getElementById('folderInput').click(); }
+        function handleFolderSelect(i) { if(i.files.length) document.getElementById('savePath').value=i.files[0].webkitRelativePath.split('/')[0]; }
+        function handleImageUpload(i,h,p,m) { if(i.files[0]){const r=new FileReader();r.onload=e=>{document.getElementById(p).src=e.target.result;document.getElementById(m).style.display='flex';document.getElementById(h).value=e.target.result;};r.readAsDataURL(i.files[0]);} }
+        function removeImage(i,h,m) { document.getElementById(i).value='';document.getElementById(h).value='';document.getElementById(m).style.display='none'; }
+
+        // --- 初始化 ---
+        window.onload = function() {
+            videoPlayerA = document.getElementById('videoPlayerA');
+            videoPlayerB = document.getElementById('videoPlayerB');
+            
+            loadHistoryFromLocal();
+            loadTemplatesFromLocal(); 
+            
+            timerInterval = setInterval(updateTaskTimers, 1000);
+            
+            renderHistory();
+            updateBadges();
+            renderTemplates();
+            
+            setupVideoListeners(); 
+            setupCanvasInteractions(); 
+            setupTextSettingsListeners(); 
+            
+            tasks.forEach(task => {
+                if (task.status === 'processing' || task.status === 'pending') {
+                    const baseUrl = document.getElementById('baseUrl').value.replace(/\/$/, '');
+                    const apiKey = document.getElementById('apiKey').value;
+                    if(task.apiId && baseUrl && apiKey) {
+                        pollTask(task, baseUrl, apiKey);
+                    } else if (apiKey && apiKey.includes('sk-xxxxx')) {
+                         pollTask(task, baseUrl, apiKey);
+                    }
+                }
+            });
+        };
+    </script>
+</body>
+</html>
